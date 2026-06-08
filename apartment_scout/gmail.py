@@ -1,8 +1,38 @@
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from .listings import ParsedEmail
+
+
+SOURCE_TERMS = {"craigslist", "zillow", "apartments", "apartments.com", "zumper", "hotpads"}
+
+
+def build_search_inputs(query: str, max_threads: int) -> list[dict[str, Any]]:
+    terms = extract_search_terms(query)
+    inputs: list[dict[str, Any]] = []
+
+    def add(payload: dict[str, Any]) -> None:
+        payload = {**payload, "max_results": max_threads, "exclude_automated": False}
+        if payload not in inputs:
+            inputs.append(payload)
+
+    if query.strip():
+        add({"body": query.strip()})
+        add({"subject": query.strip()})
+    for term in terms:
+        add({"body": term})
+        add({"subject": term})
+        if term in SOURCE_TERMS or "@" in term or "." in term:
+            add({"sender": term})
+    return inputs or [{"max_results": max_threads, "exclude_automated": False}]
+
+
+def extract_search_terms(query: str) -> list[str]:
+    cleaned = re.sub(r"\b(?:from|subject|body|newer_than|older_than):\S+", " ", query, flags=re.IGNORECASE)
+    terms = re.findall(r"[A-Za-z0-9@.-]{3,}", cleaned.lower())
+    return list(dict.fromkeys(terms))
 
 
 def normalize_search_threads(raw: Any) -> list[dict[str, Any]]:
@@ -51,15 +81,42 @@ def first_text(messages: list[dict[str, Any]], keys: tuple[str, ...]) -> str:
 
 
 def extract_message_body(message: dict[str, Any]) -> str:
-    parts = []
-    for key in ("body", "body_text", "bodyText", "snippet", "text", "plain"):
+    parts: list[str] = []
+    for key in (
+        "body",
+        "body_text",
+        "bodyText",
+        "snippet",
+        "text",
+        "plain",
+        "plain_text",
+        "plainText",
+        "text_content",
+        "textContent",
+    ):
         value = message.get(key)
-        if value:
-            parts.append(str(value))
+        parts.extend(collect_text(value))
     payload = message.get("payload")
     if isinstance(payload, dict):
-        for key in ("body", "text", "snippet"):
-            value = payload.get(key)
-            if value:
-                parts.append(str(value))
-    return "\n".join(parts)
+        parts.extend(collect_text(payload))
+    return "\n".join(dict.fromkeys(part for part in parts if part.strip()))
+
+
+def collect_text(value: Any) -> list[str]:
+    if value is None:
+        return []
+    if isinstance(value, str):
+        return [value]
+    if isinstance(value, dict):
+        parts: list[str] = []
+        for key, child in value.items():
+            if key.lower() in {"data", "attachmentid", "filename", "mimeType".lower()}:
+                continue
+            parts.extend(collect_text(child))
+        return parts
+    if isinstance(value, list):
+        parts: list[str] = []
+        for child in value:
+            parts.extend(collect_text(child))
+        return parts
+    return []

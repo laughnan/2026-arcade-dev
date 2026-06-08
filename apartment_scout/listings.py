@@ -88,6 +88,38 @@ def parse_listing(email: ParsedEmail, preferences: Preferences | None = None) ->
     return score_listing(listing, preferences or Preferences())
 
 
+def parse_listings(email: ParsedEmail, preferences: Preferences | None = None) -> list[Listing]:
+    text = normalize_text(f"{email.subject}\n{email.sender}\n{email.body}")
+    url_matches = [match for match in URL_RE.finditer(text) if is_listing_url(match.group(0))]
+    unique_matches = unique_url_matches(url_matches)
+
+    if len(unique_matches) <= 1:
+        listing = parse_listing(email, preferences)
+        return [listing] if listing else []
+
+    listings: list[Listing] = []
+    for index, match in enumerate(unique_matches):
+        url = match.group(0).rstrip(".,)")
+        window_start = unique_matches[index - 1].end() if index > 0 else 0
+        window_end = unique_matches[index + 1].start() if index + 1 < len(unique_matches) else len(text)
+        window = f"{text[window_start:window_end]} {url}"
+        title = title_from_listing_url(url)
+        listing = parse_listing(
+            ParsedEmail(
+                thread_id=email.thread_id,
+                subject=title or email.subject,
+                sender=email.sender,
+                body=window,
+            ),
+            preferences,
+        )
+        if listing is None:
+            continue
+        if not any(existing.url == listing.url for existing in listings):
+            listings.append(listing)
+    return listings
+
+
 def normalize_text(value: str) -> str:
     return re.sub(r"\s+", " ", value.replace("\u00a0", " ")).strip()
 
@@ -115,6 +147,36 @@ def choose_listing_url(urls: list[str]) -> str:
         if any(preferred in host for preferred in preferred_hosts):
             return url
     return cleaned[0]
+
+
+def is_listing_url(url: str) -> bool:
+    host = urlparse(url).netloc.lower()
+    path = urlparse(url).path.lower()
+    if "craigslist.org" in host and "/apa/" in path:
+        return True
+    return any(preferred in host for preferred in ("zillow.com", "apartments.com", "zumper.com", "hotpads.com"))
+
+
+def unique_url_matches(matches: list[re.Match[str]]) -> list[re.Match[str]]:
+    seen: set[str] = set()
+    unique: list[re.Match[str]] = []
+    for match in matches:
+        url = match.group(0).rstrip(".,)")
+        if url in seen:
+            continue
+        seen.add(url)
+        unique.append(match)
+    return unique
+
+
+def title_from_listing_url(url: str) -> str:
+    path_parts = [part for part in urlparse(url).path.split("/") if part]
+    for part in reversed(path_parts):
+        if part.endswith(".html") or part in {"apa", "d"}:
+            continue
+        if re.search(r"[A-Za-z]", part):
+            return cleanup_phrase(part.replace("-", " ").title())
+    return ""
 
 
 def extract_bedrooms(text: str) -> float | None:

@@ -10,7 +10,7 @@ The first working version favors reliability over breadth:
 4. Write a local Markdown import report.
 5. In live mode, create one Asana task per parsed listing with all metadata in the task description.
 
-Asana custom-field writes are intentionally left as a stretch pass. The task description is the source of truth for the MVP.
+The task description keeps the full extracted metadata, and configured Asana custom fields receive the highest-value fields for project filtering.
 
 ## Setup
 
@@ -30,7 +30,11 @@ Fill in:
 
 - `ARCADE_API_KEY`: create one at `https://app.arcade.dev/api-keys`.
 - `ARCADE_USER_ID`: a stable Arcade user identifier. For a single-user demo, your email address is fine.
+- `OPENAI_API_KEY`: optional, required only for `--agent-parse`.
+- `OPENAI_MODEL`: optional model override for `--agent-parse`; defaults to `gpt-5.4`.
+- `AGENT_PARSE_TIMEOUT`: optional per-thread timeout for `--agent-parse`; defaults to `120` seconds.
 - `ASANA_PROJECT_ID`: the existing Asana project where listing tasks should be created.
+- `ASANA_METADATA_FILE`: Asana project metadata JSON used to map custom fields; defaults to `asana_project_metadata.json`.
 - `APARTMENT_SEARCH_QUERY`: optional Gmail query used when `--query` is omitted.
 - `MAX_THREADS`: optional cap for Gmail threads to inspect.
 
@@ -40,7 +44,7 @@ The CLI reads `.env` automatically.
 
 Create or choose an Asana project for apartment scouting and copy its project ID into `ASANA_PROJECT_ID`.
 
-Recommended project fields for a later custom-field pass:
+Configured project fields:
 
 | Field | Example |
 | --- | --- |
@@ -58,7 +62,13 @@ Recommended project fields for a later custom-field pass:
 | Gmail Thread ID | Gmail thread identifier |
 | Status | new |
 
-For the MVP, these values are written into the task description. Custom field mapping can be added later with an `asana-fields.example.json` style config once the live Gmail-to-Asana path is proven.
+The task description keeps the full extracted metadata. The create-task payload also uses `asana_project_metadata.json` to populate high-value Asana fields:
+
+- `Source`: enum option such as Craigslist, Zillow, Apartments.com, Zumper, or Manual.
+- `Rent Cost`: numeric monthly rent.
+- `Neighborhood`: text neighborhood value.
+
+Tasks are created with no assignee.
 
 ## Run
 
@@ -72,6 +82,18 @@ Live Gmail import dry run. This uses Arcade Gmail tools but does not create Asan
 
 ```bash
 uv run --no-editable apartment-scout --dry-run --query 'craigslist apartment' --max-threads 5
+```
+
+Live Gmail import with OpenAI Agents SDK parsing:
+
+```bash
+uv run --no-editable apartment-scout --dry-run --agent-parse --query 'craigslist apartment' --max-threads 5
+```
+
+For the first OpenAI-backed test, start with one digest thread:
+
+```bash
+uv run --no-editable apartment-scout --dry-run --agent-parse --query 'craigslist apartment' --max-threads 1 --agent-timeout 120
 ```
 
 Live Gmail-to-Asana write:
@@ -122,16 +144,18 @@ The tests cover:
 ## Known Limitations
 
 - Parsing is deterministic and tuned for common Craigslist/listing email patterns, not every rental email format.
+- `--agent-parse` uses the OpenAI Agents SDK for structured extraction from digest emails, but it requires an OpenAI API key and may cost money per run.
 - Live duplicate checking depends on the Asana task-list/search tool available in Arcade.
-- `--query` is currently mapped to Gmail body keywords because the current Arcade Gmail `SearchThreads` tool exposes field filters instead of a raw Gmail search string.
+- `--query` is expanded into several Arcade Gmail searches across body, subject, and likely source senders because the current `SearchThreads` tool exposes field filters instead of a raw Gmail search string.
 - Custom fields are not populated yet. Metadata is stored in the Asana task description.
 - No long-term local database is used.
 
 ## External Resources and Assistance
 
 - Arcade Gmail tools: `Gmail.SearchThreads` and `Gmail.GetThread`.
-- Arcade Asana tools: `Asana.CreateTask` plus best-effort task-list/search tools for duplicate checks.
-- Python packages: `arcadepy`, `python-dotenv`.
+- Arcade Asana tools: `AsanaApi.AddAsanaTask` for metadata-backed task creation, `Asana.CreateTask` as a fallback, plus best-effort task-list/search tools for duplicate checks.
+- OpenAI Agents SDK: structured listing extraction for `--agent-parse`.
+- Python packages: `arcadepy`, `openai-agents`, `python-dotenv`.
 - AI/tooling assistance: implemented with OpenAI Codex in this local workspace.
 
 ## Recommended Arcade Platform Feature

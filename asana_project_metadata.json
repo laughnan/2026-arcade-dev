@@ -1,0 +1,89 @@
+{
+  "project": {
+    "gid": "1215473651376453",
+    "name": "2026 SF Apartment Search",
+    "url": "https://app.asana.com/1/1201923664528123/project/1215473651376453/list/1215493637461367",
+    "workspace_gid": "1201923664528123",
+    "task_counts": {
+      "num_tasks": 42,
+      "num_completed_tasks": 0,
+      "num_incomplete_tasks": 42
+    }
+  },
+  "sections": [
+    {
+      "gid": "1215473651376454",
+      "name": "Incoming listings"
+    },
+    {
+      "gid": "1215473651376458",
+      "name": "Promising"
+    },
+    {
+      "gid": "1215473651376459",
+      "name": "Rejected"
+    }
+  ],
+  "custom_fields": [
+    {
+      "gid": "1215473651376462",
+      "name": "Source",
+      "type": "enum",
+      "resource_subtype": "enum",
+      "description": "Where the listing was found",
+      "enum_options": [
+        {
+          "gid": "1215473651376463",
+          "name": "Craigslist",
+          "color": "green",
+          "enabled": true
+        },
+        {
+          "gid": "1215473651376464",
+          "name": "Zillow",
+          "color": "orange",
+          "enabled": true
+        },
+        {
+          "gid": "1215473651376465",
+          "name": "Apartments.com",
+          "color": "yellow-orange",
+          "enabled": true
+        },
+        {
+          "gid": "1215473651376466",
+          "name": "Zumper",
+          "color": "yellow",
+          "enabled": true
+        },
+        {
+          "gid": "1215473651376467",
+          "name": "Manual",
+          "color": "red",
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "gid": "1215473651376469",
+      "name": "Rent Cost",
+      "type": "number",
+      "resource_subtype": "number",
+      "description": "Monthly rent in USD"
+    },
+    {
+      "gid": "1215473651376471",
+      "name": "Neighborhood",
+      "type": "text",
+      "resource_subtype": "text",
+      "description": "SF neighborhood where the listing is located"
+    }
+  ],
+  "usage_notes": {
+    "creating_tasks": "POST to /tasks with projects: [project.gid] and custom_fields as an object keyed by field GID",
+    "setting_enum_field": "Use the enum_option GID as the value: { \"1215473651376462\": \"1215473651376463\" } sets Source to Craigslist",
+    "setting_number_field": "Use a numeric value: { \"1215473651376469\": 3500 } sets Rent Cost to 3500",
+    "setting_text_field": "Use a string value: { \"1215473651376471\": \"Mission District\" } sets Neighborhood",
+    "setting_section": "Use memberships: [{ \"project\": \"1215473651376453\", \"section\": \"<section_gid>\" }] to place a task in a section"
+  }
+}

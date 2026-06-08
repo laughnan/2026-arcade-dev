@@ -1,8 +1,15 @@
 import unittest
 
-from apartment_scout.asana import build_task_description, build_task_name
+from apartment_scout.agent_parser import AgentListing, AgentListingBatch, agent_batch_to_listings
+from apartment_scout.asana import (
+    build_api_create_task_input,
+    build_custom_fields,
+    build_task_description,
+    build_task_name,
+    load_project_metadata,
+)
 from apartment_scout.asana import build_create_task_input
-from apartment_scout.listings import ParsedEmail, Preferences, parse_listing
+from apartment_scout.listings import ParsedEmail, Preferences, parse_listing, parse_listings
 
 
 CRAIGSLIST_BODY = """
@@ -69,6 +76,29 @@ class ListingParsingTests(unittest.TestCase):
         assert listing is not None
         self.assertIn("zillow.com", listing.url)
 
+    def test_craigslist_digest_splits_into_listing_urls(self):
+        listings = parse_listings(
+            ParsedEmail(
+                thread_id="digest-1",
+                subject="(2 new results) apartments / housing for rent",
+                sender="craigslist <alerts@craigslist.org>",
+                body="""
+                $2,950 / 1br - Sunny Mission flat
+                https://sfbay.craigslist.org/sfc/apa/d/san-francisco-sunny-mission-flat/111.html
+                parking included
+
+                $3,450 / 2br - Noe Valley top floor
+                https://sfbay.craigslist.org/sfc/apa/d/san-francisco-noe-valley-top-floor/222.html
+                in-unit laundry
+                """,
+            )
+        )
+
+        self.assertEqual(len(listings), 2)
+        self.assertEqual(listings[0].price, 2950)
+        self.assertIn("111.html", listings[0].url)
+        self.assertIn("Noe Valley", listings[1].title)
+
 
 class ScoringTests(unittest.TestCase):
     def test_under_budget_with_parking_and_laundry_scores_higher(self):
@@ -105,6 +135,33 @@ class ScoringTests(unittest.TestCase):
         self.assertGreaterEqual(listing.score, 0)
 
 
+class AgentParserMappingTests(unittest.TestCase):
+    def test_agent_batch_maps_to_scored_listings(self):
+        listings = agent_batch_to_listings(
+            AgentListingBatch(
+                listings=[
+                    AgentListing(
+                        title="Mission flat",
+                        source="Craigslist",
+                        url="https://sfbay.craigslist.org/sfc/apa/d/example/1.html",
+                        price=3100,
+                        neighborhood="Mission",
+                        bedrooms=1,
+                        bathrooms=1,
+                        parking="included",
+                        laundry="in-unit",
+                    )
+                ]
+            ),
+            ParsedEmail(thread_id="thread-agent", subject="digest", sender="craigslist", body="digest body"),
+            Preferences(max_budget=3400),
+        )
+
+        self.assertEqual(len(listings), 1)
+        self.assertEqual(listings[0].gmail_thread_id, "thread-agent")
+        self.assertGreater(listings[0].score, 80)
+
+
 class AsanaFormattingTests(unittest.TestCase):
     def test_task_payload_text_contains_identifiers(self):
         listing = parse_listing(
@@ -129,6 +186,51 @@ class AsanaFormattingTests(unittest.TestCase):
         payload = build_create_task_input("project-1", listing)
         self.assertIn("description", payload)
         self.assertNotIn("notes", payload)
+        self.assertIsNone(payload["assignee_id"])
+
+    def test_api_task_payload_sets_asana_custom_fields_from_metadata(self):
+        listing = parse_listing(
+            ParsedEmail(
+                thread_id="thread-zillow",
+                subject="$3,450 / 1BR - Hayes Valley apartment",
+                sender="Zillow <alerts@zillow.com>",
+                body="1 bed in Hayes Valley. https://www.zillow.com/homedetails/123",
+            )
+        )
+        assert listing is not None
+        metadata = load_project_metadata("asana_project_metadata.json")
+
+        payload = build_api_create_task_input("1215473651376453", listing, metadata)
+        body = __import__("json").loads(payload["request_body"])
+
+        self.assertEqual(payload["mode"], "execute")
+        self.assertEqual(body["data"]["projects"], ["1215473651376453"])
+        self.assertNotIn("assignee", body["data"])
+        self.assertNotIn("assignee_gid", body["data"])
+        self.assertEqual(
+            body["data"]["custom_fields"],
+            {
+                "1215473651376462": "1215473651376464",
+                "1215473651376469": 3450,
+                "1215473651376471": "Hayes Valley",
+            },
+        )
+
+    def test_unknown_source_uses_manual_custom_field_option(self):
+        listing = parse_listing(
+            ParsedEmail(
+                thread_id="thread-manual",
+                subject="$2,800 / Studio",
+                sender="manager@example.com",
+                body="Neighborhood: Mission https://example.com/listing",
+            )
+        )
+        assert listing is not None
+        metadata = load_project_metadata("asana_project_metadata.json")
+
+        custom_fields = build_custom_fields(listing, metadata)
+
+        self.assertEqual(custom_fields["1215473651376462"], "1215473651376467")
 
 
 if __name__ == "__main__":
