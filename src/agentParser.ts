@@ -40,7 +40,7 @@ export async function parseListingsWithAgent(
     name: "Apartment listing extractor",
     model,
     instructions:
-      "Extract individual apartment rental listings from email text. Many inputs are digest emails from Craigslist, Zillow, Apartments.com, or similar services. Return one listing per actual rental unit or listing URL, not one row for the digest itself. Use only facts present in the email. If a field is missing, use unknown or null. Normalize parking to included, available, none, or unknown. Normalize laundry to in-unit, in-building, none, or unknown. Use integer monthly rent in USD for price. Do not invent contact details.",
+      "You extract apartment rental listings from email text. First decide if the email is rental-related — it must be an individual listing, a digest of listings, or a direct inquiry about a rental unit. If the email is clearly not about apartment rentals (newsletters, receipts, promotions, non-housing content), return an empty listings array. If it is rental-related, return one listing per actual rental unit or listing URL, not one row for the digest itself. A valid listing must have at least a price or a direct listing URL on a known rental platform (craigslist.org, zillow.com, apartments.com, zumper.com, hotpads.com). Do not return entries where the only URL is a tracking or redirect link (e.g. URLs containing /click, /redirect, or opaque query parameters with no recognizable listing path). Use only facts present in the email. If a field is missing, use unknown or null. Normalize parking to included, available, none, or unknown. Normalize laundry to in-unit, in-building, none, or unknown. Use integer monthly rent in USD for price. Do not invent contact details.",
     outputType: AgentListingBatchSchema,
   });
   const result = await withTimeout(run(agent, buildAgentPrompt(email), { maxTurns: 3 }), timeoutSeconds);
@@ -70,10 +70,19 @@ function withTimeout<T>(promise: Promise<T>, timeoutSeconds: number): Promise<T>
   });
 }
 
+function urlPathKey(url: string): string {
+  try {
+    const { hostname, pathname } = new URL(url);
+    return `${hostname}${pathname}`;
+  } catch {
+    return url;
+  }
+}
+
 function agentBatchToListings(batch: AgentListingBatch, email: ParsedEmail, preferences: Preferences): Listing[] {
   const listings: Listing[] = [];
   for (const item of batch.listings) {
-    if (!item.url && item.price === null) continue;
+    if (item.price === null) continue;
     listings.push(
       scoreListing(
         {
@@ -118,7 +127,8 @@ function normalizeChoice(value: string, allowed: Set<string>): string {
 function dedupeListings(listings: Listing[]): Listing[] {
   const seen = new Set<string>();
   return listings.filter((listing) => {
-    const key = `${listing.url}|${listing.title.toLowerCase()}|${listing.price ?? ""}`;
+    // Strip query params before comparing so the same listing linked twice (e.g. gallery vs view_listing) is treated as one
+    const key = `${urlPathKey(listing.url)}|${listing.title.toLowerCase()}|${listing.price ?? ""}`;
     if (seen.has(key)) return false;
     seen.add(key);
     return true;

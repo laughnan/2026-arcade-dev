@@ -184,11 +184,12 @@ export async function runCli(argv: string[] = process.argv.slice(2)): Promise<nu
     } else {
       listings = parseListings(email);
     }
-    if (!listings.length) {
+    const validListings = listings.filter((l) => l.price !== null);
+    if (!validListings.length) {
       const preview = email.body.replace(/\s+/g, " ").slice(0, 180) || "no body text extracted";
       summary.skipped.push(`${email.threadId || "unknown"}: not enough listing data | ${email.subject || "no subject"} | ${email.sender || "unknown sender"} | ${preview}`);
     } else {
-      summary.parsed.push(...listings);
+      summary.parsed.push(...validListings);
       if (email.threadId && !email.threadId.startsWith("fixture:")) {
         threadIdsToArchive.add(email.threadId);
       }

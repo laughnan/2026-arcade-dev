@@ -61,7 +61,6 @@ Tasks are created with no assignee and placed in the project's default section.
 Fixture dry run — no Arcade or OpenAI credentials required:
 
 ```bash
-npm run build
 npm run start -- --fixture --dry-run --output apartment-import-report.json
 ```
 
@@ -107,7 +106,6 @@ Run the unit tests:
 
 ```bash
 npm test
-npm run build
 ```
 
 The tests cover:
