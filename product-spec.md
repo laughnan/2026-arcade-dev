@@ -51,14 +51,14 @@ An agent is useful because the workflow mixes unstructured email reading, data e
 
 ## Core Workflow
 
-1. User starts the agent from the CLI, for example `uv run apartment-scout --query "craigslist apartment"`.
+1. User starts the agent from the CLI, for example `npm run start -- --query "craigslist apartment"`.
 2. Agent searches Gmail for recent apartment-related threads using Arcade's Gmail tools.
 3. Agent retrieves matching thread details and extracts listing metadata.
 4. Agent compares each listing against local preferences.
 5. Agent creates or updates tasks in a configured Asana project using Arcade's Asana tools.
 6. Agent attaches the listing metadata to task descriptions and, where available, Asana custom fields.
 7. Agent returns a summary of created tasks, skipped duplicates, missing data, and suggested follow-ups.
-8. User verifies results in the Asana project and, optionally, in the generated local Markdown report.
+8. User verifies results in the Asana project and, optionally, in the generated local JSON report.
 
 ## Functional Requirements
 
@@ -156,8 +156,8 @@ MVP behavior may store these fields in the task description if custom-field writ
 
 ### Candidate Stack
 
-- Runtime: Python 3.10+
-- Arcade integration: `arcadepy` SDK
+- Runtime: Node.js with TypeScript
+- Arcade integration: `@arcadeai/arcadejs` TypeScript SDK
 - Arcade tools:
   - `Gmail.SearchThreads`
   - `Gmail.GetThread`
@@ -198,7 +198,7 @@ User command
   - Apartment listing addresses and contact details.
   - Asana project/task data.
 - Local persistence:
-  - Optional run report such as `apartment-import-report.md`.
+  - Optional run report such as `apartment-import-report.json`.
   - Optional fixture data for demo/testing.
   - No long-term database in MVP.
 
@@ -218,7 +218,7 @@ User command
 
 - Store high-value metadata in Asana custom fields.
 - Score listings against local preferences.
-- Generate a local Markdown import report.
+- Generate a local JSON import report.
 - Support multiple search queries or source filters.
 - Add tests for parsing and duplicate-key generation.
 

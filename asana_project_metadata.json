@@ -6,8 +6,8 @@
     "workspace_gid": "1201923664528123",
     "task_counts": {
       "num_tasks": 42,
-      "num_completed_tasks": 0,
-      "num_incomplete_tasks": 42
+      "num_completed_tasks": 42,
+      "num_incomplete_tasks": 0
     }
   },
   "sections": [
@@ -77,6 +77,20 @@
       "type": "text",
       "resource_subtype": "text",
       "description": "SF neighborhood where the listing is located"
+    },
+    {
+      "gid": "1215473651376473",
+      "name": "Unique ID",
+      "type": "text",
+      "resource_subtype": "text",
+      "description": "Deduplication key — listing URL, falling back to Gmail thread ID"
+    },
+    {
+      "gid": "1215473651376475",
+      "name": "Gmail Thread ID",
+      "type": "text",
+      "resource_subtype": "text",
+      "description": "Gmail thread identifier for the source email"
     }
   ],
   "usage_notes": {
@@ -84,6 +98,7 @@
     "setting_enum_field": "Use the enum_option GID as the value: { \"1215473651376462\": \"1215473651376463\" } sets Source to Craigslist",
     "setting_number_field": "Use a numeric value: { \"1215473651376469\": 3500 } sets Rent Cost to 3500",
     "setting_text_field": "Use a string value: { \"1215473651376471\": \"Mission District\" } sets Neighborhood",
-    "setting_section": "Use memberships: [{ \"project\": \"1215473651376453\", \"section\": \"<section_gid>\" }] to place a task in a section"
+    "setting_section": "Use memberships: [{ \"project\": \"1215473651376453\", \"section\": \"<section_gid>\" }] to place a task in a section",
+    "deduplication": "Unique ID (1215473651376473) is the canonical dedup key — set to listing URL or Gmail thread ID on create, check this field before creating new tasks"
   }
 }

@@ -1,0 +1,25 @@
+{
+  "name": "apartment-scout",
+  "version": "0.1.0",
+  "description": "An Arcade-powered TypeScript CLI agent that imports apartment-listing emails from Gmail into Asana.",
+  "type": "module",
+  "bin": {
+    "apartment-scout": "./dist/cli.js"
+  },
+  "scripts": {
+    "build": "tsc",
+    "test": "node --import tsx --test tests-ts/**/*.test.ts",
+    "start": "node dist/src/cli.js"
+  },
+  "dependencies": {
+    "@arcadeai/arcadejs": "^2.4.1",
+    "@openai/agents": "^0.11.6",
+    "dotenv": "^17.4.2",
+    "zod": "^4.4.3"
+  },
+  "devDependencies": {
+    "@types/node": "^25.9.2",
+    "tsx": "^4.22.4",
+    "typescript": "^6.0.3"
+  }
+}

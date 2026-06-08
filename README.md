@@ -1,23 +1,22 @@
 # Apartment Scout
 
-Apartment Scout is a small Arcade-powered CLI agent for apartment hunting. It searches Gmail for rental-listing threads, extracts listing metadata, scores each listing against simple preferences, and creates Asana tasks in an existing apartment-search project.
+Apartment Scout is an Arcade-powered CLI agent for apartment hunting. It reads every thread in your Gmail inbox, uses OpenAI to extract rental-listing metadata, scores each listing against simple preferences, creates Asana tasks in an existing apartment-search project, and archives the processed threads so your inbox stays clean.
 
-The first working version favors reliability over breadth:
+Live run workflow:
 
-1. Read candidate listing emails from a fixture or Gmail.
-2. Extract fields such as price, source, URL, beds, baths, parking, laundry, pet policy, availability, contact, and Gmail thread ID.
-3. Score each listing with deterministic preferences for budget, neighborhoods, parking, and laundry.
-4. Write a local Markdown import report.
-5. In live mode, create one Asana task per parsed listing with all metadata in the task description.
-
-The task description keeps the full extracted metadata, and configured Asana custom fields receive the highest-value fields for project filtering.
+1. Fetch all threads from the Gmail inbox via Arcade.
+2. Pass each thread to OpenAI for structured listing extraction.
+3. Score each listing against preferences (budget, neighborhood, parking, laundry).
+4. Write a local JSON report.
+5. Create one Asana task per listing with metadata in the description and in configured custom fields.
+6. Archive each processed thread in Gmail.
 
 ## Setup
 
-Install dependencies with `uv`:
+Install dependencies with npm:
 
 ```bash
-uv sync --no-editable
+npm install
 ```
 
 Create a local env file:
@@ -30,13 +29,12 @@ Fill in:
 
 - `ARCADE_API_KEY`: create one at `https://app.arcade.dev/api-keys`.
 - `ARCADE_USER_ID`: a stable Arcade user identifier. For a single-user demo, your email address is fine.
-- `OPENAI_API_KEY`: optional, required only for `--agent-parse`.
-- `OPENAI_MODEL`: optional model override for `--agent-parse`; defaults to `gpt-5.4`.
-- `AGENT_PARSE_TIMEOUT`: optional per-thread timeout for `--agent-parse`; defaults to `120` seconds.
+- `OPENAI_API_KEY`: required for live Gmail runs. Not needed for fixture mode.
+- `OPENAI_MODEL`: optional model override; defaults to `gpt-5.4`.
+- `AGENT_PARSE_TIMEOUT`: optional per-thread timeout in seconds; defaults to `120`.
 - `ASANA_PROJECT_ID`: the existing Asana project where listing tasks should be created.
 - `ASANA_METADATA_FILE`: Asana project metadata JSON used to map custom fields; defaults to `asana_project_metadata.json`.
-- `APARTMENT_SEARCH_QUERY`: optional Gmail query used when `--query` is omitted.
-- `MAX_THREADS`: optional cap for Gmail threads to inspect.
+- `MAX_THREADS`: optional cap for inbox threads to inspect; defaults to `10`.
 
 The CLI reads `.env` automatically.
 
@@ -44,67 +42,44 @@ The CLI reads `.env` automatically.
 
 Create or choose an Asana project for apartment scouting and copy its project ID into `ASANA_PROJECT_ID`.
 
-Configured project fields:
+The following custom fields are populated directly on each task via `asana_project_metadata.json`:
 
-| Field | Example |
-| --- | --- |
-| Source | Craigslist |
-| Listing URL | `https://sfbay.craigslist.org/...` |
-| Price | `3200` |
-| Neighborhood | Mission Dolores |
-| Bedrooms | `1` |
-| Bathrooms | `1` |
-| Parking | included |
-| Laundry | in-unit |
-| Pet Policy | cats ok |
-| Availability | `7/1` |
-| Match Score | `96` |
-| Gmail Thread ID | Gmail thread identifier |
-| Status | new |
+| Field | Type | Value |
+| --- | --- | --- |
+| Source | enum | Craigslist, Zillow, Apartments.com, Zumper, or Manual |
+| Rent Cost | number | Monthly rent in USD |
+| Neighborhood | text | Extracted neighborhood name |
+| Unique ID | text | Listing URL (deduplication key) |
+| Gmail Thread ID | text | Source Gmail thread identifier |
 
-The task description keeps the full extracted metadata. The create-task payload also uses `asana_project_metadata.json` to populate high-value Asana fields:
+All other extracted fields (bedrooms, bathrooms, parking, laundry, pet policy, availability, match score, contact) are included in the task description.
 
-- `Source`: enum option such as Craigslist, Zillow, Apartments.com, Zumper, or Manual.
-- `Rent Cost`: numeric monthly rent.
-- `Neighborhood`: text neighborhood value.
-
-Tasks are created with no assignee.
+Tasks are created with no assignee and placed in the project's default section.
 
 ## Run
 
-Fixture dry run, no Arcade credentials required:
+Fixture dry run — no Arcade or OpenAI credentials required:
 
 ```bash
-uv run --no-editable apartment-scout --fixture --dry-run --output apartment-import-report.md
+npm run build
+npm run start -- --fixture --dry-run --output apartment-import-report.json
 ```
 
-Live Gmail import dry run. This uses Arcade Gmail tools but does not create Asana tasks:
+Live inbox dry run — fetches and parses inbox threads with OpenAI but does not create Asana tasks or archive threads:
 
 ```bash
-uv run --no-editable apartment-scout --dry-run --query 'craigslist apartment' --max-threads 5
+npm run start -- --dry-run --max-threads 5
 ```
 
-Live Gmail import with OpenAI Agents SDK parsing:
+Live inbox run — full workflow: parse, create Asana tasks, archive processed threads:
 
 ```bash
-uv run --no-editable apartment-scout --dry-run --agent-parse --query 'craigslist apartment' --max-threads 5
-```
-
-For the first OpenAI-backed test, start with one digest thread:
-
-```bash
-uv run --no-editable apartment-scout --dry-run --agent-parse --query 'craigslist apartment' --max-threads 1 --agent-timeout 120
-```
-
-Live Gmail-to-Asana write:
-
-```bash
-uv run --no-editable apartment-scout --query 'craigslist apartment' --max-threads 5
+npm run start -- --max-threads 10
 ```
 
 On the first live run, Arcade may print OAuth authorization links for Gmail and Asana. Complete those prompts in the browser; the CLI waits for authorization and then continues.
 
-The generated report is written to `apartment-import-report.md` by default.
+The generated report is written to `apartment-import-report.json` by default.
 
 ## What Gets Created
 
@@ -122,41 +97,43 @@ The task description includes:
 - Gmail thread ID.
 - Short source email summary.
 
-Before creating tasks, the CLI tries `Asana.GetTasksWithoutId` and then `Asana.SearchTasks` to find existing project tasks. Duplicate prevention is best-effort: if an existing task name or description contains the same listing URL or Gmail thread ID, the listing is skipped. If Arcade's available Asana task-list tool differs, the task still includes URL and thread ID so duplicates can be identified manually.
+Before creating a task, the CLI checks the `Unique ID` custom field on existing project tasks. If any task already has the same listing URL, the listing is skipped as a duplicate. The fallback is a text search of existing task names and descriptions.
+
+After tasks are created (or skipped as duplicates), the source Gmail thread is archived so it no longer appears in the inbox. Threads that produced no recognized listings are left in the inbox for manual review.
 
 ## Tests
 
 Run the unit tests:
 
 ```bash
-uv run --no-editable python -m unittest discover -s tests
+npm test
+npm run build
 ```
 
 The tests cover:
 
 - Craigslist-style listing parsing.
 - Unknown defaults for missing optional fields.
-- Choosing likely listing URLs over tracking URLs.
+- Craigslist digest splitting into individual listing URLs.
 - Preference scoring.
 - Stable Asana task names and descriptions.
-- CLI smoke behavior for fixture mode and missing live credentials.
+- Asana API custom-field payloads for Source, Rent Cost, Neighborhood, Unique ID, and Gmail Thread ID.
+- CLI smoke behavior for fixture mode, missing Arcade credentials, and missing OpenAI key.
 
 ## Known Limitations
 
-- Parsing is deterministic and tuned for common Craigslist/listing email patterns, not every rental email format.
-- `--agent-parse` uses the OpenAI Agents SDK for structured extraction from digest emails, but it requires an OpenAI API key and may cost money per run.
-- Live duplicate checking depends on the Asana task-list/search tool available in Arcade.
-- `--query` is expanded into several Arcade Gmail searches across body, subject, and likely source senders because the current `SearchThreads` tool exposes field filters instead of a raw Gmail search string.
-- Custom fields are not populated yet. Metadata is stored in the Asana task description.
+- OpenAI extraction quality depends on email structure; heavily obfuscated or image-only emails may yield no listings.
+- Live duplicate checking uses the `Unique ID` Asana custom field when available, falling back to full-text search if the field is not returned by Arcade's task-list tool.
+- `Gmail.ArchiveThread` is the expected Arcade tool name for archiving; if Arcade uses a different name, update `archiveThread()` in `src/cli.ts`.
 - No long-term local database is used.
 
 ## External Resources and Assistance
 
-- Arcade Gmail tools: `Gmail.SearchThreads` and `Gmail.GetThread`.
+- Arcade Gmail tools: `Gmail.SearchThreads`, `Gmail.GetThread`, and `Gmail.ArchiveThread`.
 - Arcade Asana tools: `AsanaApi.AddAsanaTask` for metadata-backed task creation, `Asana.CreateTask` as a fallback, plus best-effort task-list/search tools for duplicate checks.
-- OpenAI Agents SDK: structured listing extraction for `--agent-parse`.
-- Python packages: `arcadepy`, `openai-agents`, `python-dotenv`.
-- AI/tooling assistance: implemented with OpenAI Codex in this local workspace.
+- OpenAI Agents SDK: structured listing extraction for all live Gmail runs.
+- TypeScript packages: `@arcadeai/arcadejs`, `@openai/agents`, `zod`, `dotenv`.
+- AI/tooling assistance: implemented with Claude Code in this local workspace.
 
 ## Recommended Arcade Platform Feature
 
