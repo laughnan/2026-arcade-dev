@@ -124,6 +124,56 @@ function normalizeChoice(value: string, allowed: Set<string>): string {
   return allowed.has(normalized) ? normalized : UNKNOWN;
 }
 
+const ReviewSchema = z.object({
+  keep_indices: z.array(z.number()).describe("Zero-based indices of listings to keep"),
+});
+
+export async function reviewListings(
+  listings: Listing[],
+  model = process.env.OPENAI_MODEL || "gpt-5.4",
+  timeoutSeconds = 60,
+): Promise<Listing[]> {
+  if (!listings.length) return listings;
+  const agent = new Agent({
+    name: "Listing metadata reviewer",
+    model,
+    instructions:
+      "Review extracted apartment listing metadata conservatively. Default to KEEPING listings. For listing digests, keep one row per actual rental unit even when listings share the same email summary or source. Keep listings with a plausible monthly rent and a known rental-platform URL, even if some optional fields are missing. Drop only entries that are clearly not rental units, such as navigation/app links, tracking links, notification labels, impossible prices, or rows where the metadata clearly contradicts the source. If uncertain, keep the listing. Return only the zero-based indices of listings to KEEP.",
+    outputType: ReviewSchema,
+  });
+  const input = listings.map((l, i) => ({
+    index: i,
+    title: l.title,
+    source: l.source,
+    price: l.price,
+    neighborhood: l.neighborhood,
+    url: l.url,
+    bedrooms: l.bedrooms,
+    bathrooms: l.bathrooms,
+    summary: l.sourceSummary.slice(0, 1000),
+  }));
+  const result = await withTimeout(
+    run(agent, `Review these ${listings.length} parsed listings and return which to keep:\n${JSON.stringify(input, null, 2)}`, { maxTurns: 2 }),
+    timeoutSeconds,
+  );
+  const { keep_indices } = ReviewSchema.parse(result.finalOutput);
+  const keep = new Set(keep_indices);
+  listings.forEach((listing, index) => {
+    if (hasStrongListingSignal(listing)) keep.add(index);
+  });
+  return listings.filter((_, i) => keep.has(i));
+}
+
+function hasStrongListingSignal(listing: Listing): boolean {
+  if (listing.price === null || !Number.isFinite(listing.price) || listing.price < 500 || listing.price > 20000) return false;
+  try {
+    const host = new URL(listing.url).hostname.toLowerCase();
+    return ["craigslist.org", "zillow.com", "apartments.com", "zumper.com", "hotpads.com"].some((domain) => host.includes(domain));
+  } catch {
+    return false;
+  }
+}
+
 function dedupeListings(listings: Listing[]): Listing[] {
   const seen = new Set<string>();
   return listings.filter((listing) => {

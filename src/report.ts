@@ -1,10 +1,15 @@
 import { buildTaskName } from "./asana.js";
 import { RunSummary } from "./types.js";
 
-export function buildJsonReport(summary: RunSummary, dryRun: boolean): string {
+export interface ReportContext {
+  gmailQuery?: string;
+}
+
+export function buildJsonReport(summary: RunSummary, dryRun: boolean, context: ReportContext = {}): string {
   return `${JSON.stringify(
     {
       mode: dryRun ? "dry_run" : "live",
+      gmailQuery: context.gmailQuery ?? null,
       summary: {
         parsedListings: summary.parsed.length,
         createdTasks: summary.created.length,
@@ -39,6 +44,7 @@ export function buildJsonReport(summary: RunSummary, dryRun: boolean): string {
       })),
       skippedThreads: summary.skipped,
       failedActions: summary.failed,
+      diagnostics: summary.diagnostics,
     },
     null,
     2,

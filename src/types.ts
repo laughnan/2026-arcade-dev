@@ -24,6 +24,7 @@ export interface ParsedEmail {
   subject: string;
   sender: string;
   body: string;
+  messageIds?: string[];
 }
 
 export interface Preferences {
@@ -48,10 +49,11 @@ export interface RunSummary {
   duplicates: Listing[];
   skipped: string[];
   failed: string[];
+  diagnostics: string[];
 }
 
 export function emptyRunSummary(): RunSummary {
-  return { parsed: [], created: [], duplicates: [], skipped: [], failed: [] };
+  return { parsed: [], created: [], duplicates: [], skipped: [], failed: [], diagnostics: [] };
 }
 
 export function priceLabel(listing: Listing): string {

@@ -1,7 +1,17 @@
 import { ParsedEmail } from "./types.js";
 
-export function buildInboxSearchInput(maxThreads: number): Record<string, unknown> {
-  return { label: "INBOX", max_results: maxThreads, exclude_automated: false };
+export function buildInboxSearchInput(maxThreads: number, query: string): Record<string, unknown> {
+  const input: Record<string, unknown> = {
+    label_ids: ["INBOX", "UNREAD"],
+    max_results: maxThreads,
+    include_spam_trash: false,
+    exclude_automated: false,
+  };
+  const trimmed = query.trim();
+  if (trimmed) {
+    input.body = trimmed;
+  }
+  return input;
 }
 
 export function normalizeSearchThreads(raw: unknown): Record<string, unknown>[] {
@@ -24,7 +34,7 @@ export function threadIdFromSearchResult(result: Record<string, unknown>): strin
 
 export function normalizeThread(raw: unknown, fallbackThreadId = ""): ParsedEmail {
   if (!isRecord(raw)) {
-    return { threadId: fallbackThreadId, subject: "", sender: "", body: String(raw ?? "") };
+    return { threadId: fallbackThreadId, subject: "", sender: "", body: String(raw ?? ""), messageIds: [] };
   }
   const thread = isRecord(raw.thread) ? raw.thread : raw;
   const messages = Array.isArray(thread.messages) ? thread.messages.filter(isRecord) : null;
@@ -34,6 +44,7 @@ export function normalizeThread(raw: unknown, fallbackThreadId = ""): ParsedEmai
       subject: firstText(messages, ["subject", "title"]),
       sender: firstText(messages, ["from", "sender", "from_email", "fromEmail"]),
       body: messages.map(extractMessageBody).filter(Boolean).join("\n\n"),
+      messageIds: messages.map(messageIdFromRecord).filter(Boolean),
     };
   }
   return {
@@ -41,6 +52,7 @@ export function normalizeThread(raw: unknown, fallbackThreadId = ""): ParsedEmai
     subject: String(thread.subject ?? thread.title ?? ""),
     sender: String(thread.from ?? thread.sender ?? ""),
     body: extractMessageBody(thread),
+    messageIds: [messageIdFromRecord(thread)].filter(Boolean),
   };
 }
 
@@ -60,6 +72,13 @@ function extractMessageBody(message: Record<string, unknown>): string {
   }
   if (isRecord(message.payload)) parts.push(...collectText(message.payload));
   return [...new Set(parts.filter((part) => part.trim()))].join("\n");
+}
+
+function messageIdFromRecord(message: Record<string, unknown>): string {
+  for (const key of ["id", "email_id", "emailId", "message_id", "messageId"]) {
+    if (message[key]) return String(message[key]);
+  }
+  return "";
 }
 
 function collectText(value: unknown): string[] {

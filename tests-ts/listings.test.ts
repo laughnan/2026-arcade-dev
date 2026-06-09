@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildApiCreateTaskInput, buildCreateTaskInput, buildCustomFields, loadProjectMetadata } from "../src/asana.js";
+import { buildCreateTaskInput } from "../src/asana.js";
 import { parseListing, parseListings } from "../src/listings.js";
 import { ParsedEmail } from "../src/types.js";
 
@@ -66,31 +66,7 @@ test("Craigslist digest splits into individual listing URLs", () => {
   assert.match(listings[1].title, /Noe Valley/);
 });
 
-test("Asana API payload sets custom fields and omits assignee", () => {
-  const listing = parseListing({
-    threadId: "thread-zillow",
-    subject: "$3,450 / 1BR - Hayes Valley apartment",
-    sender: "Zillow <alerts@zillow.com>",
-    body: "1 bed in Hayes Valley. https://www.zillow.com/homedetails/123",
-  });
-  assert.ok(listing);
-  const metadata = loadProjectMetadata("asana_project_metadata.json");
-  assert.ok(metadata);
-  const payload = buildApiCreateTaskInput("1215473651376453", listing, metadata);
-  const body = JSON.parse(String(payload.request_body));
-  assert.equal(payload.mode, "execute");
-  assert.deepEqual(body.data.projects, ["1215473651376453"]);
-  assert.equal("assignee" in body.data, false);
-  assert.deepEqual(body.data.custom_fields, {
-    "1215473651376462": "1215473651376464",
-    "1215473651376469": 3450,
-    "1215473651376471": "Hayes Valley",
-    "1215473651376473": "https://www.zillow.com/homedetails/123",
-    "1215473651376475": "thread-zillow",
-  });
-});
-
-test("fallback optimized Asana payload leaves assignee unset", () => {
+test("optimized Asana payload leaves assignee unset and keeps metadata in description", () => {
   const listing = parseListing({
     threadId: "thread-123",
     subject: "$3,200 / 1BR - Sunny Mission Dolores apartment",
@@ -99,21 +75,10 @@ test("fallback optimized Asana payload leaves assignee unset", () => {
   });
   assert.ok(listing);
   const payload = buildCreateTaskInput("project-1", listing);
-  assert.equal(payload.assignee_id, null);
-});
-
-test("unknown source uses Manual enum option", () => {
-  const listing = parseListing({
-    threadId: "thread-manual",
-    subject: "$2,800 / Studio",
-    sender: "manager@example.com",
-    body: "Neighborhood: Mission https://example.com/listing",
-  });
-  assert.ok(listing);
-  const metadata = loadProjectMetadata("asana_project_metadata.json");
-  assert.ok(metadata);
-  const customFields = buildCustomFields(listing, metadata);
-  assert.equal(customFields["1215473651376462"], "1215473651376467");
+  assert.equal("assignee" in payload, false);
+  assert.equal("assignee_id" in payload, false);
+  assert.match(String(payload.description), /Gmail Thread ID/);
+  assert.match(String(payload.description), /thread-123/);
 });
 
 test("under-budget listing with amenities scores higher", () => {

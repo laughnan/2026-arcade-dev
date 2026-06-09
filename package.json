@@ -9,7 +9,7 @@
   "scripts": {
     "build": "tsc",
     "test": "node --import tsx --test tests-ts/**/*.test.ts",
-    "start": "tsx src/cli.ts"
+    "start": "node dist/src/cli.js"
   },
   "dependencies": {
     "@arcadeai/arcadejs": "^2.4.1",
