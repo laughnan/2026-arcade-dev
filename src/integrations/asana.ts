@@ -11,7 +11,7 @@ export function buildTaskName(listing: Listing): string {
   return `[${listing.source}] ${priceLabel(listing)} - ${subject}`;
 }
 
-export function buildTaskDescription(listing: Listing): string {
+function buildTaskDescription(listing: Listing): string {
   const rows: Array<[string, string]> = [
     ["Source", listing.source],
     ["Listing URL", listing.url || UNKNOWN],

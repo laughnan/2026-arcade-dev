@@ -78,7 +78,7 @@ export function parseListings(
   return listings;
 }
 
-export function normalizeText(value: string): string {
+function normalizeText(value: string): string {
   return value
     .replace(/\u00a0/g, " ")
     .replace(/\s+/g, " ")

@@ -72,7 +72,7 @@ export async function trashThreadMessages(
   }
 }
 
-export function normalizeThread(raw: unknown, fallbackThreadId = ""): ParsedEmail {
+function normalizeThread(raw: unknown, fallbackThreadId = ""): ParsedEmail {
   if (!isRecord(raw)) {
     return {
       threadId: fallbackThreadId,
@@ -152,6 +152,6 @@ function collectText(value: unknown): string[] {
   return [];
 }
 
-export function isRecord(value: unknown): value is Record<string, unknown> {
+function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
