@@ -1,96 +1,26 @@
-#!/usr/bin/env -S node --import tsx
-import "dotenv/config";
-import { fileURLToPath } from "node:url";
-import { missingOpenAIKeyMessage, parseListingsWithAgent, reviewListings } from "./agentParser";
-import { type ArcadeClient, authorizeAndRunTool, buildArcadeClient } from "./arcadeClient";
-import { buildCreateTaskInput, buildTaskName } from "./asana";
+import {
+  missingOpenAIKeyMessage,
+  parseListingsWithAgent,
+  reviewListings,
+} from "../extraction/agentParser";
+import {
+  type ArcadeClient,
+  authorizeAndRunTool,
+  buildArcadeClient,
+} from "../integrations/arcadeClient";
+import { buildTaskName, createListingTask } from "../integrations/asana";
 import {
   buildInboxSearchInput,
+  fetchUnreadInboxThreads,
   normalizeSearchThreads,
-  normalizeThread,
   threadIdFromSearchResult,
-} from "./gmail";
-import { parseListings } from "./listings";
-import { isRecord, loadFixture, loadReportListings, writeReport } from "./nodeFs";
-import { buildJsonReport } from "./report";
-import { emptyRunSummary, type Listing, type ParsedEmail } from "./types";
-
-const DEFAULT_FIXTURE = "fixtures/craigslist_listing_email.txt";
-const DEFAULT_QUERY = "";
-
-interface CliArgs {
-  query: string;
-  maxThreads: number;
-  dryRun: boolean;
-  listThreads: boolean;
-  fixture?: string;
-  asanaFromReport?: string;
-  openaiModel?: string;
-  agentTimeout: number;
-  output: string;
-}
-
-export function parseArgs(
-  argv: string[] = process.argv.slice(2),
-  env: NodeJS.ProcessEnv = process.env,
-): CliArgs {
-  const args: CliArgs = {
-    query: DEFAULT_QUERY,
-    maxThreads: Number.parseInt(env.MAX_THREADS || "10", 10),
-    dryRun: false,
-    listThreads: false,
-    openaiModel: env.OPENAI_MODEL || undefined,
-    agentTimeout: Number.parseInt(env.AGENT_PARSE_TIMEOUT || "120", 10),
-    output: "apartment-import-report.json",
-  };
-  for (let index = 0; index < argv.length; index += 1) {
-    const arg = argv[index];
-    if (arg === "--query") args.query = requireValue(argv, ++index, arg);
-    else if (arg === "--max-threads")
-      args.maxThreads = Number.parseInt(requireValue(argv, ++index, arg), 10);
-    else if (arg === "--dry-run") args.dryRun = true;
-    else if (arg === "--list-threads") args.listThreads = true;
-    else if (arg === "--dry-run-asana")
-      args.asanaFromReport =
-        argv[index + 1] && !argv[index + 1].startsWith("--") ? argv[++index] : args.output;
-    else if (arg === "--fixture")
-      args.fixture =
-        argv[index + 1] && !argv[index + 1].startsWith("--") ? argv[++index] : DEFAULT_FIXTURE;
-    else if (arg === "--openai-model") args.openaiModel = requireValue(argv, ++index, arg);
-    else if (arg === "--agent-timeout")
-      args.agentTimeout = Number.parseInt(requireValue(argv, ++index, arg), 10);
-    else if (arg === "--output") args.output = requireValue(argv, ++index, arg);
-    else if (arg === "-h" || arg === "--help") {
-      printHelp();
-      process.exit(0);
-    } else {
-      throw new Error(`Unknown argument: ${arg}`);
-    }
-  }
-  return args;
-}
-
-function requireValue(argv: string[], index: number, flag: string): string {
-  const value = argv[index];
-  if (!value || value.startsWith("--")) throw new Error(`Missing value for ${flag}`);
-  return value;
-}
-
-function printHelp(): void {
-  console.log(`Usage: apartment-scout [options]
-
-Options:
-  --max-threads <n>           Maximum unread inbox threads to inspect (default: 10)
-  --query <query>             Optional Gmail body keyword filter; omitted means all unread inbox threads
-  --list-threads              List unread inbox threads from Gmail and exit (1 tool call, no OpenAI)
-  --dry-run                   Write report without creating Asana tasks or trashing threads
-  --dry-run-asana [path]      Push listings from an existing JSON report to Asana (skips Gmail)
-  --fixture [path]            Parse a local fixture email file (no Gmail or OpenAI required)
-  --openai-model <model>      OpenAI model for listing extraction
-  --agent-timeout <seconds>   Per-thread timeout for OpenAI extraction (default: 120)
-  --output <path>             JSON report path
-`);
-}
+  trashThreadMessages,
+} from "../integrations/gmail";
+import { parseListings } from "../listings";
+import { loadFixture, loadReportListings, writeReport } from "../nodeFs";
+import { buildJsonReport } from "../report";
+import { emptyRunSummary, type Listing } from "../types";
+import { parseArgs } from "./args";
 
 function requireEnv(name: string): string {
   const value = process.env[name]?.trim();
@@ -101,64 +31,6 @@ function requireEnv(name: string): string {
 function requireClient(client: ArcadeClient | null): ArcadeClient {
   if (!client) throw new Error("Arcade client was not initialized");
   return client;
-}
-
-export async function fetchGmailThreads(
-  client: ArcadeClient,
-  userId: string,
-  maxThreads: number,
-  query: string,
-): Promise<ParsedEmail[]> {
-  const raw = await authorizeAndRunTool(
-    client,
-    "Gmail.SearchThreads",
-    buildInboxSearchInput(maxThreads, query),
-    userId,
-  );
-  const emails: ParsedEmail[] = [];
-  for (const result of normalizeSearchThreads(raw).slice(0, maxThreads)) {
-    const threadId = threadIdFromSearchResult(result);
-    if (!threadId) continue;
-    const threadRaw = await authorizeAndRunTool(
-      client,
-      "Gmail.GetThread",
-      { thread_id: threadId },
-      userId,
-    );
-    emails.push(normalizeThread(threadRaw, threadId));
-  }
-  return emails;
-}
-
-async function createAsanaTask(
-  client: ArcadeClient,
-  userId: string,
-  projectId: string,
-  listing: Parameters<typeof buildTaskName>[0],
-): Promise<string> {
-  const raw = await authorizeAndRunTool(
-    client,
-    "Asana.CreateTask",
-    buildCreateTaskInput(projectId, listing),
-    userId,
-  );
-  if (isRecord(raw)) {
-    const task = isRecord(raw.data) ? raw.data : raw;
-    return String(task.permalink_url ?? task.permalinkUrl ?? task.gid ?? task.id ?? "created");
-  }
-  return "created";
-}
-
-async function trashThreadMessages(
-  client: ArcadeClient,
-  userId: string,
-  threadId: string,
-  emailIds: string[],
-): Promise<void> {
-  if (!emailIds.length) throw new Error(`No Gmail message IDs found for thread ${threadId}`);
-  for (const emailId of emailIds) {
-    await authorizeAndRunTool(client, "Gmail.TrashEmail", { email_id: emailId }, userId);
-  }
 }
 
 export async function runCli(argv: string[] = process.argv.slice(2)): Promise<number> {
@@ -208,7 +80,7 @@ export async function runCli(argv: string[] = process.argv.slice(2)): Promise<nu
     console.log("[1/4] Loading unread inbox Gmail threads");
     const emails = args.fixture
       ? [loadFixture(args.fixture)]
-      : await fetchGmailThreads(requireClient(client), userId, args.maxThreads, args.query);
+      : await fetchUnreadInboxThreads(requireClient(client), userId, args.maxThreads, args.query);
     console.log(`[2/4] Loaded ${emails.length} thread(s)`);
     for (const email of emails) {
       if (email.threadId) emailIdsByThreadId.set(email.threadId, email.messageIds ?? []);
@@ -291,7 +163,7 @@ export async function runCli(argv: string[] = process.argv.slice(2)): Promise<nu
     if (writeAsana) {
       try {
         summary.created.push(
-          await createAsanaTask(requireClient(client), userId, projectId, listing),
+          await createListingTask(requireClient(client), userId, projectId, listing),
         );
         console.log(`Created Asana task: ${buildTaskName(listing)}`);
       } catch (error) {
@@ -335,14 +207,4 @@ export async function runCli(argv: string[] = process.argv.slice(2)): Promise<nu
     for (const item of summary.failed) console.log(`- ${item}`);
   }
   return 0;
-}
-
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
-  runCli().then(
-    (code) => process.exit(code),
-    (error: unknown) => {
-      console.error(`Error: ${error instanceof Error ? error.message : String(error)}`);
-      process.exit(1);
-    },
-  );
 }

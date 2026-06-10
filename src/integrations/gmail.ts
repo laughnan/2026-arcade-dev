@@ -1,4 +1,5 @@
-import type { ParsedEmail } from "./types";
+import type { ParsedEmail } from "../types";
+import { type ArcadeClient, authorizeAndRunTool } from "./arcadeClient";
 
 export function buildInboxSearchInput(maxThreads: number, query: string): Record<string, unknown> {
   const input: Record<string, unknown> = {
@@ -30,6 +31,45 @@ export function threadIdFromSearchResult(result: Record<string, unknown>): strin
     if (result[key]) return String(result[key]);
   }
   return "";
+}
+
+export async function fetchUnreadInboxThreads(
+  client: ArcadeClient,
+  userId: string,
+  maxThreads: number,
+  query: string,
+): Promise<ParsedEmail[]> {
+  const raw = await authorizeAndRunTool(
+    client,
+    "Gmail.SearchThreads",
+    buildInboxSearchInput(maxThreads, query),
+    userId,
+  );
+  const emails: ParsedEmail[] = [];
+  for (const result of normalizeSearchThreads(raw).slice(0, maxThreads)) {
+    const threadId = threadIdFromSearchResult(result);
+    if (!threadId) continue;
+    const threadRaw = await authorizeAndRunTool(
+      client,
+      "Gmail.GetThread",
+      { thread_id: threadId },
+      userId,
+    );
+    emails.push(normalizeThread(threadRaw, threadId));
+  }
+  return emails;
+}
+
+export async function trashThreadMessages(
+  client: ArcadeClient,
+  userId: string,
+  threadId: string,
+  emailIds: string[],
+): Promise<void> {
+  if (!emailIds.length) throw new Error(`No Gmail message IDs found for thread ${threadId}`);
+  for (const emailId of emailIds) {
+    await authorizeAndRunTool(client, "Gmail.TrashEmail", { email_id: emailId }, userId);
+  }
 }
 
 export function normalizeThread(raw: unknown, fallbackThreadId = ""): ParsedEmail {

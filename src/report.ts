@@ -1,4 +1,4 @@
-import { buildTaskName } from "./asana";
+import { buildTaskName } from "./integrations/asana";
 import type { RunSummary } from "./types";
 
 export interface ReportContext {

@@ -1,4 +1,5 @@
-import { type Listing, priceLabel, UNKNOWN } from "./types";
+import { type Listing, priceLabel, UNKNOWN } from "../types";
+import { type ArcadeClient, authorizeAndRunTool } from "./arcadeClient";
 
 export function buildTaskName(listing: Listing): string {
   const subject =
@@ -49,6 +50,25 @@ export function buildCreateTaskInput(projectId: string, listing: Listing): Recor
   };
 }
 
+export async function createListingTask(
+  client: ArcadeClient,
+  userId: string,
+  projectId: string,
+  listing: Listing,
+): Promise<string> {
+  const raw = await authorizeAndRunTool(
+    client,
+    "Asana.CreateTask",
+    buildCreateTaskInput(projectId, listing),
+    userId,
+  );
+  if (isRecord(raw)) {
+    const task = isRecord(raw.data) ? raw.data : raw;
+    return String(task.permalink_url ?? task.permalinkUrl ?? task.gid ?? task.id ?? "created");
+  }
+  return "created";
+}
+
 function formatNumber(value: number | null): string {
   if (value === null) return UNKNOWN;
   return Number.isInteger(value) ? String(value) : String(value);
@@ -56,4 +76,8 @@ function formatNumber(value: number | null): string {
 
 function escapeTable(value: string): string {
   return String(value).replaceAll("|", "\\|").replaceAll("\n", " ");
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }

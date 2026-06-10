@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildCreateTaskInput } from "../src/asana";
+import { buildCreateTaskInput } from "../src/integrations/asana";
 import { parseListing, parseListings } from "../src/listings";
-import { ParsedEmail } from "../src/types";
+import type { ParsedEmail } from "../src/types";
 
 const CRAIGSLIST_BODY = `
 Sunny 1 bed / 1 bath apartment in Mission Dolores.

@@ -4,12 +4,12 @@
   "description": "An Arcade-powered TypeScript CLI agent that imports apartment-listing emails from Gmail into Asana.",
   "type": "module",
   "bin": {
-    "apartment-scout": "./src/cli.ts"
+    "apartment-scout": "./src/cli/index.ts"
   },
   "scripts": {
     "build": "tsc",
-    "test": "node --import tsx --test tests-ts/**/*.test.ts",
-    "start": "node --import tsx src/cli.ts",
+    "test": "node --import tsx --test tests/**/*.test.ts",
+    "start": "node --import tsx src/cli/index.ts",
     "format": "biome format --write src",
     "format:check": "biome format src",
     "check": "biome check src",

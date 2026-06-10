@@ -1,13 +1,13 @@
 import { Agent, run } from "@openai/agents";
 import { z } from "zod";
-import { scoreListing } from "./listings";
+import { scoreListing } from "../listings";
 import {
   defaultPreferences,
   type Listing,
   type ParsedEmail,
   type Preferences,
   UNKNOWN,
-} from "./types";
+} from "../types";
 
 const AgentListingSchema = z.object({
   title: z.string().default(UNKNOWN),
