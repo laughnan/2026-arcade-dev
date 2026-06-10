@@ -3,6 +3,11 @@
   "version": "0.1.0",
   "description": "An Arcade-powered TypeScript CLI agent that imports apartment-listing emails from Gmail into Asana.",
   "type": "module",
+  "engines": {
+    "node": ">=22 <23",
+    "npm": ">=10"
+  },
+  "packageManager": "npm@10.9.3",
   "bin": {
     "apartment-scout": "./src/cli/index.ts"
   },
