@@ -37,6 +37,8 @@ Fill in:
 
 The CLI reads `.env` automatically.
 
+This project runs the TypeScript source directly with the local `tsx` dependency. Imports use extensionless local paths with TypeScript's bundler-style resolver, so `npm run build` is a typecheck; it does not create a `dist` directory.
+
 ## Asana Project
 
 Create or choose an Asana project for apartment scouting and copy its project ID into `ASANA_PROJECT_ID`. Tasks are created with no assignee and placed in the project's default section. Extracted fields are stored in the task description.
@@ -93,6 +95,12 @@ Run the unit tests:
 
 ```bash
 npm test
+```
+
+Typecheck the source and tests:
+
+```bash
+npm run build
 ```
 
 The tests cover:

@@ -1,4 +1,4 @@
-import { ParsedEmail } from "./types.js";
+import type { ParsedEmail } from "./types";
 
 export function buildInboxSearchInput(maxThreads: number, query: string): Record<string, unknown> {
   const input: Record<string, unknown> = {
@@ -34,7 +34,13 @@ export function threadIdFromSearchResult(result: Record<string, unknown>): strin
 
 export function normalizeThread(raw: unknown, fallbackThreadId = ""): ParsedEmail {
   if (!isRecord(raw)) {
-    return { threadId: fallbackThreadId, subject: "", sender: "", body: String(raw ?? ""), messageIds: [] };
+    return {
+      threadId: fallbackThreadId,
+      subject: "",
+      sender: "",
+      body: String(raw ?? ""),
+      messageIds: [],
+    };
   }
   const thread = isRecord(raw.thread) ? raw.thread : raw;
   const messages = Array.isArray(thread.messages) ? thread.messages.filter(isRecord) : null;
@@ -67,7 +73,18 @@ function firstText(messages: Record<string, unknown>[], keys: string[]): string 
 
 function extractMessageBody(message: Record<string, unknown>): string {
   const parts: string[] = [];
-  for (const key of ["body", "body_text", "bodyText", "snippet", "text", "plain", "plain_text", "plainText", "text_content", "textContent"]) {
+  for (const key of [
+    "body",
+    "body_text",
+    "bodyText",
+    "snippet",
+    "text",
+    "plain",
+    "plain_text",
+    "plainText",
+    "text_content",
+    "textContent",
+  ]) {
     parts.push(...collectText(message[key]));
   }
   if (isRecord(message.payload)) parts.push(...collectText(message.payload));
@@ -87,7 +104,9 @@ function collectText(value: unknown): string[] {
   if (Array.isArray(value)) return value.flatMap(collectText);
   if (isRecord(value)) {
     return Object.entries(value)
-      .filter(([key]) => !["data", "attachmentid", "filename", "mimetype"].includes(key.toLowerCase()))
+      .filter(
+        ([key]) => !["data", "attachmentid", "filename", "mimetype"].includes(key.toLowerCase()),
+      )
       .flatMap(([, child]) => collectText(child));
   }
   return [];

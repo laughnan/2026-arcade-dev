@@ -19,7 +19,9 @@ export async function authorizeAndRunTool(
     const authResponse = await client.tools.authorize({ tool_name: toolName, user_id: userId });
     if (authResponse.status !== "completed") {
       if (authResponse.url) {
-        console.log(`Click this link to authorize ${toolName}:\n${authResponse.url}\nThe process will continue once authorization completes.`);
+        console.log(
+          `Click this link to authorize ${toolName}:\n${authResponse.url}\nThe process will continue once authorization completes.`,
+        );
       }
       if (authResponse.id) await client.auth.waitForCompletion(authResponse.id);
     }

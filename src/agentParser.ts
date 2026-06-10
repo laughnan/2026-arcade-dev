@@ -1,7 +1,13 @@
 import { Agent, run } from "@openai/agents";
 import { z } from "zod";
-import { scoreListing } from "./listings.js";
-import { defaultPreferences, Listing, ParsedEmail, Preferences, UNKNOWN } from "./types.js";
+import { scoreListing } from "./listings";
+import {
+  defaultPreferences,
+  type Listing,
+  type ParsedEmail,
+  type Preferences,
+  UNKNOWN,
+} from "./types";
 
 const AgentListingSchema = z.object({
   title: z.string().default(UNKNOWN),
@@ -43,20 +49,33 @@ export async function parseListingsWithAgent(
       "You extract apartment rental listings from email text. First decide if the email is rental-related — it must be an individual listing, a digest of listings, or a direct inquiry about a rental unit. If the email is clearly not about apartment rentals (newsletters, receipts, promotions, non-housing content), return an empty listings array. If it is rental-related, return one listing per actual rental unit or listing URL, not one row for the digest itself. A valid listing must have at least a price or a direct listing URL on a known rental platform (craigslist.org, zillow.com, apartments.com, zumper.com, hotpads.com). Do not return entries where the only URL is a tracking or redirect link (e.g. URLs containing /click, /redirect, or opaque query parameters with no recognizable listing path). Use only facts present in the email. If a field is missing, use unknown or null. Normalize parking to included, available, none, or unknown. Normalize laundry to in-unit, in-building, none, or unknown. Use integer monthly rent in USD for price. Do not invent contact details.",
     outputType: AgentListingBatchSchema,
   });
-  const result = await withTimeout(run(agent, buildAgentPrompt(email), { maxTurns: 3 }), timeoutSeconds);
+  const result = await withTimeout(
+    run(agent, buildAgentPrompt(email), { maxTurns: 3 }),
+    timeoutSeconds,
+  );
   const batch = AgentListingBatchSchema.parse(result.finalOutput);
   return agentBatchToListings(batch, email, preferences);
 }
 
 function buildAgentPrompt(email: ParsedEmail): string {
   const body = email.body.replace(/\s+/g, " ").trim().slice(0, 18000);
-  return [`Gmail thread ID: ${email.threadId}`, `Subject: ${email.subject}`, `Sender: ${email.sender}`, "", "Email body:", body].join("\n");
+  return [
+    `Gmail thread ID: ${email.threadId}`,
+    `Subject: ${email.subject}`,
+    `Sender: ${email.sender}`,
+    "",
+    "Email body:",
+    body,
+  ].join("\n");
 }
 
 function withTimeout<T>(promise: Promise<T>, timeoutSeconds: number): Promise<T> {
   if (timeoutSeconds <= 0) return promise;
   return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error(`OpenAI agent parse timed out after ${timeoutSeconds} seconds`)), timeoutSeconds * 1000);
+    const timer = setTimeout(
+      () => reject(new Error(`OpenAI agent parse timed out after ${timeoutSeconds} seconds`)),
+      timeoutSeconds * 1000,
+    );
     promise.then(
       (value) => {
         clearTimeout(timer);
@@ -79,7 +98,11 @@ function urlPathKey(url: string): string {
   }
 }
 
-function agentBatchToListings(batch: AgentListingBatch, email: ParsedEmail, preferences: Preferences): Listing[] {
+function agentBatchToListings(
+  batch: AgentListingBatch,
+  email: ParsedEmail,
+  preferences: Preferences,
+): Listing[] {
   const listings: Listing[] = [];
   for (const item of batch.listings) {
     if (item.price === null) continue;
@@ -93,8 +116,14 @@ function agentBatchToListings(batch: AgentListingBatch, email: ParsedEmail, pref
           neighborhood: item.neighborhood || UNKNOWN,
           bedrooms: item.bedrooms,
           bathrooms: item.bathrooms,
-          parking: normalizeChoice(item.parking, new Set(["included", "available", "none", UNKNOWN])),
-          laundry: normalizeChoice(item.laundry, new Set(["in-unit", "in-building", "none", UNKNOWN])),
+          parking: normalizeChoice(
+            item.parking,
+            new Set(["included", "available", "none", UNKNOWN]),
+          ),
+          laundry: normalizeChoice(
+            item.laundry,
+            new Set(["in-unit", "in-building", "none", UNKNOWN]),
+          ),
           petPolicy: item.petPolicy || UNKNOWN,
           availability: item.availability || UNKNOWN,
           contact: item.contact || UNKNOWN,
@@ -153,7 +182,11 @@ export async function reviewListings(
     summary: l.sourceSummary.slice(0, 1000),
   }));
   const result = await withTimeout(
-    run(agent, `Review these ${listings.length} parsed listings and return which to keep:\n${JSON.stringify(input, null, 2)}`, { maxTurns: 2 }),
+    run(
+      agent,
+      `Review these ${listings.length} parsed listings and return which to keep:\n${JSON.stringify(input, null, 2)}`,
+      { maxTurns: 2 },
+    ),
     timeoutSeconds,
   );
   const { keep_indices } = ReviewSchema.parse(result.finalOutput);
@@ -165,10 +198,18 @@ export async function reviewListings(
 }
 
 function hasStrongListingSignal(listing: Listing): boolean {
-  if (listing.price === null || !Number.isFinite(listing.price) || listing.price < 500 || listing.price > 20000) return false;
+  if (
+    listing.price === null ||
+    !Number.isFinite(listing.price) ||
+    listing.price < 500 ||
+    listing.price > 20000
+  )
+    return false;
   try {
     const host = new URL(listing.url).hostname.toLowerCase();
-    return ["craigslist.org", "zillow.com", "apartments.com", "zumper.com", "hotpads.com"].some((domain) => host.includes(domain));
+    return ["craigslist.org", "zillow.com", "apartments.com", "zumper.com", "hotpads.com"].some(
+      (domain) => host.includes(domain),
+    );
   } catch {
     return false;
   }

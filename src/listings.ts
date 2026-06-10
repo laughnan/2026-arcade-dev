@@ -1,14 +1,26 @@
-import { ParsedEmail, Listing, Preferences, UNKNOWN, defaultPreferences } from "./types.js";
+import {
+  defaultPreferences,
+  type Listing,
+  type ParsedEmail,
+  type Preferences,
+  UNKNOWN,
+} from "./types";
 
 const PRICE_RE = /\$([1-9]\d{2,4})(?:,\d{3})?/;
 const URL_RE = /https?:\/\/[^\s<>")]+/gi;
 const EMAIL_RE = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/;
 
-export function parseListing(email: ParsedEmail, preferences: Preferences = defaultPreferences): Listing | null {
+export function parseListing(
+  email: ParsedEmail,
+  preferences: Preferences = defaultPreferences,
+): Listing | null {
   const text = normalizeText(`${email.subject}\n${email.sender}\n${email.body}`);
   const listing: Listing = {
     title: extractTitle(email.subject, text),
-    source: extractSource(email.sender, chooseListingUrl([...text.matchAll(URL_RE)].map((m) => m[0]))),
+    source: extractSource(
+      email.sender,
+      chooseListingUrl([...text.matchAll(URL_RE)].map((m) => m[0])),
+    ),
     url: chooseListingUrl([...text.matchAll(URL_RE)].map((m) => m[0])),
     price: extractPrice(text),
     neighborhood: extractNeighborhood(text),
@@ -30,9 +42,14 @@ export function parseListing(email: ParsedEmail, preferences: Preferences = defa
   return scoreListing(listing, preferences);
 }
 
-export function parseListings(email: ParsedEmail, preferences: Preferences = defaultPreferences): Listing[] {
+export function parseListings(
+  email: ParsedEmail,
+  preferences: Preferences = defaultPreferences,
+): Listing[] {
   const text = normalizeText(`${email.subject}\n${email.sender}\n${email.body}`);
-  const matches = uniqueUrlMatches([...text.matchAll(URL_RE)].filter((match) => isListingUrl(match[0])));
+  const matches = uniqueUrlMatches(
+    [...text.matchAll(URL_RE)].filter((match) => isListingUrl(match[0])),
+  );
   if (matches.length <= 1) {
     const listing = parseListing(email, preferences);
     return listing ? [listing] : [];
@@ -42,7 +59,8 @@ export function parseListings(email: ParsedEmail, preferences: Preferences = def
   for (const [index, match] of matches.entries()) {
     const url = trimUrl(match[0]);
     const start = index > 0 ? (matches[index - 1].index ?? 0) + matches[index - 1][0].length : 0;
-    const end = index + 1 < matches.length ? matches[index + 1].index ?? text.length : text.length;
+    const end =
+      index + 1 < matches.length ? (matches[index + 1].index ?? text.length) : text.length;
     const body = `${text.slice(start, end)} ${url}`;
     const listing = parseListing(
       {
@@ -61,7 +79,10 @@ export function parseListings(email: ParsedEmail, preferences: Preferences = def
 }
 
 export function normalizeText(value: string): string {
-  return value.replace(/\u00a0/g, " ").replace(/\s+/g, " ").trim();
+  return value
+    .replace(/\u00a0/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 function shorten(value: string, width: number): string {
@@ -69,7 +90,10 @@ function shorten(value: string, width: number): string {
 }
 
 function hasMinimumListingSignal(listing: Listing): boolean {
-  return Boolean(listing.url || listing.price !== null || listing.bedrooms !== null) && Boolean(listing.price !== null || listing.url);
+  return (
+    Boolean(listing.url || listing.price !== null || listing.bedrooms !== null) &&
+    Boolean(listing.price !== null || listing.url)
+  );
 }
 
 function extractPrice(text: string): number | null {
@@ -79,8 +103,20 @@ function extractPrice(text: string): number | null {
 
 function chooseListingUrl(urls: string[]): string {
   const cleaned = urls.map(trimUrl);
-  const preferredHosts = ["craigslist.org", "zillow.com", "apartments.com", "zumper.com", "hotpads.com"];
-  return cleaned.find((url) => preferredHosts.some((host) => new URL(url).hostname.toLowerCase().includes(host))) ?? cleaned[0] ?? "";
+  const preferredHosts = [
+    "craigslist.org",
+    "zillow.com",
+    "apartments.com",
+    "zumper.com",
+    "hotpads.com",
+  ];
+  return (
+    cleaned.find((url) =>
+      preferredHosts.some((host) => new URL(url).hostname.toLowerCase().includes(host)),
+    ) ??
+    cleaned[0] ??
+    ""
+  );
 }
 
 function trimUrl(url: string): string {
@@ -91,7 +127,12 @@ function isListingUrl(url: string): boolean {
   const parsed = new URL(trimUrl(url));
   const host = parsed.hostname.toLowerCase();
   const path = parsed.pathname.toLowerCase();
-  return (host.includes("craigslist.org") && path.includes("/apa/")) || ["zillow.com", "apartments.com", "zumper.com", "hotpads.com"].some((source) => host.includes(source));
+  return (
+    (host.includes("craigslist.org") && path.includes("/apa/")) ||
+    ["zillow.com", "apartments.com", "zumper.com", "hotpads.com"].some((source) =>
+      host.includes(source),
+    )
+  );
 }
 
 function uniqueUrlMatches(matches: RegExpMatchArray[]): RegExpMatchArray[] {
@@ -117,7 +158,10 @@ function titleFromListingUrl(url: string): string {
 }
 
 function toTitle(value: string): string {
-  return value.replace(/\w\S*/g, (word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase());
+  return value.replace(
+    /\w\S*/g,
+    (word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase(),
+  );
 }
 
 function extractBedrooms(text: string): number | null {
@@ -134,7 +178,7 @@ function extractBathrooms(text: string): number | null {
 
 function extractNeighborhood(text: string): string {
   for (const pattern of [
-    /(?:neighborhood|area|location)\s*[:\-]\s*([A-Za-z][A-Za-z .'-]{2,40})/,
+    /(?:neighborhood|area|location)\s*[:-]\s*([A-Za-z][A-Za-z .'-]{2,40})/,
     /\bin\s+([A-Z][A-Za-z]+(?:\s+[A-Z][A-Za-z]+){0,3})\b/,
   ]) {
     const match = text.match(pattern);
@@ -148,7 +192,8 @@ function extractTitle(subject: string, text: string): string {
   if (cleanedSubject) return cleanedSubject;
   for (const marker of ["title:", "listing:"]) {
     const index = text.toLowerCase().indexOf(marker);
-    if (index >= 0) return cleanupPhrase(text.slice(index + marker.length, index + marker.length + 80));
+    if (index >= 0)
+      return cleanupPhrase(text.slice(index + marker.length, index + marker.length + 80));
   }
   return "Apartment listing";
 }
@@ -165,14 +210,19 @@ function extractSource(sender: string, url: string): string {
 function extractParking(text: string): string {
   const lower = text.toLowerCase();
   if (/\b(no parking|street parking only)\b/.test(lower)) return "none";
-  if (/\b(garage|assigned parking|parking included|parking spot|off-street parking)\b/.test(lower)) return "included";
+  if (/\b(garage|assigned parking|parking included|parking spot|off-street parking)\b/.test(lower))
+    return "included";
   return lower.includes("parking") ? "available" : UNKNOWN;
 }
 
 function extractLaundry(text: string): string {
   const lower = text.toLowerCase();
-  if (/\b(in-?unit laundry|washer.?dryer|w\/d in unit|laundry in unit)\b/.test(lower)) return "in-unit";
-  if (/\b(laundry room|shared laundry|laundry in building|on-site laundry|coin laundry)\b/.test(lower)) return "in-building";
+  if (/\b(in-?unit laundry|washer.?dryer|w\/d in unit|laundry in unit)\b/.test(lower))
+    return "in-unit";
+  if (
+    /\b(laundry room|shared laundry|laundry in building|on-site laundry|coin laundry)\b/.test(lower)
+  )
+    return "in-building";
   if (/\b(no laundry)\b/.test(lower)) return "none";
   return UNKNOWN;
 }
@@ -189,7 +239,9 @@ function extractPetPolicy(text: string): string {
 }
 
 function extractAvailability(text: string): string {
-  const match = text.match(/\b(?:available|move[- ]?in|availability)\s*[:\-]?\s*((?:now|immediately)|(?:\d{1,2}\/\d{1,2}(?:\/\d{2,4})?)|(?:[A-Z][a-z]+ \d{1,2}))/i);
+  const match = text.match(
+    /\b(?:available|move[- ]?in|availability)\s*[:-]?\s*((?:now|immediately)|(?:\d{1,2}\/\d{1,2}(?:\/\d{2,4})?)|(?:[A-Z][a-z]+ \d{1,2}))/i,
+  );
   return match ? cleanupPhrase(match[1]) : UNKNOWN;
 }
 
@@ -199,10 +251,18 @@ function extractContact(text: string, sender: string): string {
 }
 
 function cleanupPhrase(value: string): string {
-  return value.split(/[|,.;\n]/, 1)[0].trim().replace(/^[- ]+|[- ]+$/g, "") || UNKNOWN;
+  return (
+    value
+      .split(/[|,.;\n]/, 1)[0]
+      .trim()
+      .replace(/^[- ]+|[- ]+$/g, "") || UNKNOWN
+  );
 }
 
-export function scoreListing(listing: Listing, preferences: Preferences = defaultPreferences): Listing {
+export function scoreListing(
+  listing: Listing,
+  preferences: Preferences = defaultPreferences,
+): Listing {
   let score = 50;
   const reasons: string[] = [];
   if (listing.price === null) {
@@ -216,7 +276,10 @@ export function scoreListing(listing: Listing, preferences: Preferences = defaul
     reasons.push(`$${overage.toLocaleString("en-US")} over budget`);
   }
   const neighborhood = listing.neighborhood.toLowerCase();
-  if (neighborhood !== UNKNOWN && preferences.preferredNeighborhoods.some((name) => neighborhood.includes(name))) {
+  if (
+    neighborhood !== UNKNOWN &&
+    preferences.preferredNeighborhoods.some((name) => neighborhood.includes(name))
+  ) {
     score += 12;
     reasons.push("Preferred neighborhood");
   }

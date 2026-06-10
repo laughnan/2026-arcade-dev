@@ -1,0 +1,11 @@
+#!/bin/sh
+set -eu
+
+if git status --short | grep --quiet '^MM'; then
+  printf '%s\n' "ERROR: Some staged files also have unstaged changes."
+  printf '%s\n' "Commit or stash the unstaged changes before running the pre-commit formatter."
+  exit 1
+fi
+
+npm run precommit
+git update-index --again

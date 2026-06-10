@@ -1,7 +1,12 @@
-import { Listing, UNKNOWN, priceLabel } from "./types.js";
+import { type Listing, priceLabel, UNKNOWN } from "./types";
 
 export function buildTaskName(listing: Listing): string {
-  const subject = listing.title !== UNKNOWN ? listing.title : listing.neighborhood !== UNKNOWN ? listing.neighborhood : "Apartment listing";
+  const subject =
+    listing.title !== UNKNOWN
+      ? listing.title
+      : listing.neighborhood !== UNKNOWN
+        ? listing.neighborhood
+        : "Apartment listing";
   return `[${listing.source}] ${priceLabel(listing)} - ${subject}`;
 }
 

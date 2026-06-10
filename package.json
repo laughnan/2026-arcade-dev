@@ -4,22 +4,28 @@
   "description": "An Arcade-powered TypeScript CLI agent that imports apartment-listing emails from Gmail into Asana.",
   "type": "module",
   "bin": {
-    "apartment-scout": "./dist/cli.js"
+    "apartment-scout": "./src/cli.ts"
   },
   "scripts": {
     "build": "tsc",
     "test": "node --import tsx --test tests-ts/**/*.test.ts",
-    "start": "node dist/src/cli.js"
+    "start": "node --import tsx src/cli.ts",
+    "format": "biome format --write src",
+    "format:check": "biome format src",
+    "check": "biome check src",
+    "check:write": "biome check --write src",
+    "precommit": "biome check --write --staged --files-ignore-unknown=true --no-errors-on-unmatched"
   },
   "dependencies": {
     "@arcadeai/arcadejs": "^2.4.1",
     "@openai/agents": "^0.11.6",
     "dotenv": "^17.4.2",
+    "tsx": "^4.22.4",
     "zod": "^4.4.3"
   },
   "devDependencies": {
+    "@biomejs/biome": "2.4.16",
     "@types/node": "^25.9.2",
-    "tsx": "^4.22.4",
     "typescript": "^6.0.3"
   }
 }

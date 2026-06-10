@@ -37,7 +37,14 @@ export interface Preferences {
 
 export const defaultPreferences: Preferences = {
   maxBudget: 3600,
-  preferredNeighborhoods: ["mission", "mission dolores", "noe valley", "hayes valley", "castro", "lower haight"],
+  preferredNeighborhoods: [
+    "mission",
+    "mission dolores",
+    "noe valley",
+    "hayes valley",
+    "castro",
+    "lower haight",
+  ],
   requireParking: false,
   preferParking: true,
   preferInUnitLaundry: true,

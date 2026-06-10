@@ -1,11 +1,15 @@
-import { buildTaskName } from "./asana.js";
-import { RunSummary } from "./types.js";
+import { buildTaskName } from "./asana";
+import type { RunSummary } from "./types";
 
 export interface ReportContext {
   gmailQuery?: string;
 }
 
-export function buildJsonReport(summary: RunSummary, dryRun: boolean, context: ReportContext = {}): string {
+export function buildJsonReport(
+  summary: RunSummary,
+  dryRun: boolean,
+  context: ReportContext = {},
+): string {
   return `${JSON.stringify(
     {
       mode: dryRun ? "dry_run" : "live",

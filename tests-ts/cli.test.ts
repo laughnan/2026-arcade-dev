@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { parseArgs, runCli } from "../src/cli.js";
-import { buildInboxSearchInput } from "../src/gmail.js";
+import { parseArgs, runCli } from "../src/cli";
+import { buildInboxSearchInput } from "../src/gmail";
 
 test("agent timeout defaults to two minutes", () => {
   const args = parseArgs([], {});
