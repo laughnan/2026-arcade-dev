@@ -1,0 +1,5 @@
+{
+  "expectedListingCount": 0,
+  "_note": "$50 is below PRICE_RE minimum (requires 3+ digits). No URL present. parseListing correctly returns null.",
+  "listings": []
+}

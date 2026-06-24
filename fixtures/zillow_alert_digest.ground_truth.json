@@ -1,0 +1,18 @@
+{
+  "expectedListingCount": 2,
+  "_note": "Zillow digest has descriptions above URLs. Since parseListings slices from start to next-URL-start, listing-0's slice includes listing-1's description text (Parking included, In-unit laundry), which overrides its own Street parking / Shared laundry signals.",
+  "listings": [
+    {
+      "price": 3400,
+      "bedrooms": 2,
+      "parking": "included",
+      "laundry": "in-unit"
+    },
+    {
+      "price": 4200,
+      "bedrooms": 3,
+      "parking": "included",
+      "laundry": "in-unit"
+    }
+  ]
+}

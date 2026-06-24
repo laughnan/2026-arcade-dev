@@ -1,0 +1,12 @@
+{
+  "expectedListingCount": 1,
+  "_note": "URL passes hasMinimumListingSignal even without a price. Price will be null in output.",
+  "listings": [
+    {
+      "price": null,
+      "bedrooms": 1,
+      "parking": "unknown",
+      "laundry": "unknown"
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+From: Zillow Alerts <alerts@zillow.com>
+Subject: 3 new rentals match your search
+
+Click to view your matches:
+
+https://app.zillow.com/rentals/54321_zpid
+https://tracking.apartments.com/click?listing=99001&source=email
+https://www.zillow.com/rentals/77777_zpid

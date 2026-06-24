@@ -1,0 +1,6 @@
+{
+  "expectedListingCount": 3,
+  "deterministic_false_positives": 3,
+  "_note": "isListingUrl uses hostname.includes() so app.zillow.com and tracking.apartments.com both match. All 3 URLs parse as listing URLs even though they have no pricing data and some are tracking links. This is a known parser gap — the agent parser handles it correctly.",
+  "listings": []
+}

@@ -1,0 +1,12 @@
+{
+  "expectedListingCount": 1,
+  "_note": "Price alone passes hasMinimumListingSignal. No listing URL — url field will be empty string. Laundry phrase 'laundry room in building' matches extractLaundry in-building pattern.",
+  "listings": [
+    {
+      "price": 3800,
+      "bedrooms": 2,
+      "parking": "none",
+      "laundry": "in-building"
+    }
+  ]
+}

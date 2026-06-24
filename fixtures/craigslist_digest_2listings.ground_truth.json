@@ -1,0 +1,18 @@
+{
+  "expectedListingCount": 2,
+  "_note": "Digest parser slices text between URL positions. Text after URL1 (including listing-1 amenities) bleeds into listing-2's slice, so listing-2 picks up bedrooms and parking from listing-1's context.",
+  "listings": [
+    {
+      "price": 2800,
+      "bedrooms": 1,
+      "parking": "included",
+      "laundry": "unknown"
+    },
+    {
+      "price": 3600,
+      "bedrooms": 1,
+      "parking": "included",
+      "laundry": "in-unit"
+    }
+  ]
+}

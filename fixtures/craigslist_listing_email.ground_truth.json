@@ -1,0 +1,11 @@
+{
+  "expectedListingCount": 1,
+  "listings": [
+    {
+      "price": 3200,
+      "bedrooms": 1,
+      "parking": "included",
+      "laundry": "in-unit"
+    }
+  ]
+}

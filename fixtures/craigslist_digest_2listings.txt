@@ -1,0 +1,18 @@
+From: craigslist <alerts@craigslist.org>
+Subject: (2 new results) SF apartments / housing for rent
+
+$2,800 / 1br - Mission flat near BART
+
+https://sfbay.craigslist.org/sfc/apa/d/san-francisco-mission-flat-near-bart/1111111111.html
+
+Bright 1 bedroom in the heart of the Mission. Garage parking included.
+Available 8/1. Contact: tenant@example.com
+
+-----
+
+$3,600 / 2br - Noe Valley top floor unit
+
+https://sfbay.craigslist.org/sfc/apa/d/san-francisco-noe-valley-top-floor/2222222222.html
+
+Spacious 2 bedroom on the top floor. In-unit laundry. Cats and dogs ok.
+Available now. Contact: owner2@example.com

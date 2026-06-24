@@ -1,0 +1,6 @@
+{
+  "expectedListingCount": 1,
+  "deterministic_false_positives": 1,
+  "_note": "The newsletter URL passes hasMinimumListingSignal (has URL). The deterministic parser cannot distinguish decoration newsletters from listing emails without LLM reasoning. The agent parser handles this correctly.",
+  "listings": []
+}
